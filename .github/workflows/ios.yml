@@ -1,0 +1,37 @@
+name: Native iOS compile fixture
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-compile:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and expand public compile source
+        run: |
+          cat lite-source.zip.part-* > lite-source.zip
+          echo '3d4936f88423a688f6b251b5b1d3712219026dabdc58c695b17081835f19259a  lite-source.zip' | shasum -a 256 -c -
+          unzip -q lite-source.zip
+          test -f App/Main.swift
+          xcodebuild -version
+          xcrun swiftc --version
+      - name: Compile native arm64 iPhone device target
+        run: bash Tools/build_native.sh
+      - name: Compile iOS simulator target
+        run: SDK_NAME=iphonesimulator bash Tools/build_native.sh
+      - name: Archive safe compile fixture and toolchain evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-compile-artifact
+          path: |
+            build/Frost-Rally-compile-fixture.ipa
+            build/Frost-Rally-compile-fixture.ipa.sha256
+            build/target-*.txt
+            build/frameworks-*.txt
+          retention-days: 3
+          if-no-files-found: warn
